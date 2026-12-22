@@ -17,3 +17,15 @@
 | 참고 | 새 파일 | `catalog/pricing.py`를 커밋에서 빠뜨리면 import 오류가 난다 | `git status` |
 | 참고 | 설정을 읽는 범위 | 모든 화면이 `MEMBER_DISCOUNT_RATES[tier]`를 읽는다. 키가 빠지면 모든 화면이 오류 | `catalog/context_processors.py:14` |
 | 참고 | 테스트가 직접 보지 않는 경우 | 정가 4,355원의 골드 장바구니 단가, 예약 완료 화면의 배너(코드상 맞을 것 — 추측) | `test_2_problem.py:19`, `test_2_features.py:43-53` |
+
+## 두 번째 리뷰 (requesting-code-review 절차, baseline-2..fixed-2, 2026-12-22)
+
+**결론: 병합해도 된다. 필수 수정: 없음.**
+
+`check.py 2`(회귀 6/6 · 재현 3/3 · 그 밖 1/1)와 `check.py all`을 실행했다. `--label after`, `[범위]`, 뮤테이션은 실행하지 않았다.
+
+| 구분 | 항목 | 내용 | 근거 |
+|---|---|---|---|
+| 참고 | 옛 주문 화면 | 할인율을 바꾸면 배너는 새 비율, 주문 금액은 저장된 값이다(코드로 판단). 허용 여부는 운영팀 판단 | `catalog/shop_views.py:92-94`, `header_extra.html:11` |
+| 참고 | 테스트가 직접 보지 않는 경우 | 골드 장바구니의 버림 경계(4,355원) | `test_2_problem.py:19-25` |
+| 참고 | 설정 키 누락 | 모든 화면이 설정을 읽어 키가 빠지면 픽업 화면도 오류. 지금은 두 키가 있다 | `catalog/context_processors.py:14` |
