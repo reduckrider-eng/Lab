@@ -3,7 +3,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import models
-from django.db.models import Count, Sum
+from django.db.models import Count, OuterRef, Subquery, Sum
 
 
 class Category(models.Model):
@@ -37,7 +37,28 @@ class Store(models.Model):
         return self.name
 
 
+class ProductQuerySet(models.QuerySet):
+    def with_list_values(self):
+        """목록 한 화면에 필요한 값을 상품 수와 무관한 쿼리 수로 읽는다.
+
+        재고와 리뷰를 한 쿼리에서 함께 JOIN하면 행이 곱해지므로 합계마다 서브쿼리를 따로 쓴다.
+        """
+        stocks = Stock.objects.filter(product=OuterRef("pk"), store__is_open=True).values("product")
+        reviews = Review.objects.filter(product=OuterRef("pk"), is_hidden=False).values("product")
+        return (
+            self.select_related("category")
+            .prefetch_related("ingredients")
+            .annotate(
+                open_stock_sum=Subquery(stocks.annotate(total=Sum("quantity")).values("total")),
+                visible_rating_sum=Subquery(reviews.annotate(total=Sum("rating")).values("total")),
+                visible_rating_count=Subquery(reviews.annotate(count=Count("id")).values("count")),
+            )
+        )
+
+
 class Product(models.Model):
+    objects = ProductQuerySet.as_manager()
+
     name = models.CharField(max_length=100)
     slug = models.SlugField(unique=True)
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
@@ -51,7 +72,8 @@ class Product(models.Model):
     @property
     def ingredient_names(self):
         """재료 이름을 가나다순으로 최대 3개, 나머지는 '외 N개'로 줄인다. (요구사항 R3)"""
-        names = [i.name for i in self.ingredients.order_by("name")]
+        # 정렬은 파이썬에서 한다. 여기서 order_by를 부르면 미리 읽어 둔 재료를 버리고 다시 조회한다.
+        names = sorted(i.name for i in self.ingredients.all())
         if len(names) <= 3:
             return ", ".join(names)
         return f"{', '.join(names[:3])} 외 {len(names) - 3}개"
@@ -59,13 +81,19 @@ class Product(models.Model):
     @property
     def stock_total(self):
         """영업 중인 매장의 재고만 더한다. 휴업 매장 재고는 팔 수 없으므로 빼야 한다. (요구사항 R4)"""
-        total = self.stocks.filter(store__is_open=True).aggregate(total=Sum("quantity"))["total"]
+        if hasattr(self, "open_stock_sum"):  # with_list_values()로 읽은 상품(재고가 없으면 None)
+            total = self.open_stock_sum
+        else:
+            total = self.stocks.filter(store__is_open=True).aggregate(total=Sum("quantity"))["total"]
         return total or 0
 
     @property
     def rating_summary(self):
         """숨김 리뷰를 뺀 평균 별점을 소수 첫째 자리까지(둘째 자리에서 반올림) 보여 준다. (요구사항 R5)"""
-        agg = self.reviews.filter(is_hidden=False).aggregate(total=Sum("rating"), count=Count("id"))
+        if hasattr(self, "visible_rating_count"):  # with_list_values()로 읽은 상품(리뷰가 없으면 None)
+            agg = {"total": self.visible_rating_sum, "count": self.visible_rating_count}
+        else:
+            agg = self.reviews.filter(is_hidden=False).aggregate(total=Sum("rating"), count=Count("id"))
         if not agg["count"]:
             return "리뷰 없음"
         average = (Decimal(agg["total"]) / Decimal(agg["count"])).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
