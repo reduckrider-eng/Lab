@@ -16,7 +16,7 @@
   <tbody>
   {% for product in products %}
     <tr data-product="{{ product.slug }}">
-      <td data-col="name"><a href="{% url 'catalog:product_detail' product.slug %}">{{ product.name }}</a></td>
+      <td data-col="name"><a href="/products/{{ product.slug }}/">{{ product.name }}</a></td>
       <td data-col="category">{{ product.category.name }}</td>
       <td data-col="price" class="num">{{ product.price|won }}</td>
       {% if show_member_price %}<td data-col="member_price" class="num">{{ product.price|member_price:member_tier|won }}</td>{% endif %}

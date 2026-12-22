@@ -30,11 +30,11 @@
 「함께 영향받는 화면」 = 바꿀 코드를 함께 쓰는 다른 화면이다(예: 공용 함수나 공용 템플릿을 바꾸면 그것을 쓰는 다른 화면).
 
 - 원인: 목록 템플릿이 상품마다 종류 1 · 재료 1 · 재고 1 · 별점 2(두 번 부름) 쿼리를 보낸다(N+1). 계산(3+20×5=103, 3+120×5=603, 2+600×5=3002)이 잰 값과 같다.
-- 추천 방법과 이유: A(확정) — 목록 뷰에서만 종류는 `select_related`, 재료는 `prefetch_related`, 재고 · 별점 합은 서브쿼리로 미리 읽고, 모델 속성은 그 값이 있으면 쓴다. 파일 1개로 끝나는 방법(기본 관리자에 적용)보다 파일이 하나 많지만, 테스트가 없는 장바구니 · 주문에 영향이 없다.
-- 수정 파일(이 파일만 수정 스킬이 고친다 — 경로만): catalog/views.py · catalog/models.py
-- 건드리지 않을 파일: templates/catalog/product_list.html · templates/catalog/product_detail.html · catalog/shop_views.py · catalog/templatetags/member.py · catalog/seeding.py · reservations/
+- 추천 방법과 이유: A(확정) — 목록 뷰에서만 종류는 `select_related`, 재료는 `prefetch_related`, 재고 · 별점 합은 서브쿼리로 미리 읽고, 모델 속성은 그 값이 있으면 쓴다. 파일 1개로 끝나는 방법(기본 관리자에 적용)보다 파일이 하나 많지만, 테스트가 없는 장바구니 · 주문에 영향이 없다. 추가로, 목록 템플릿은 줄마다 `{% url %}`로 만들던 상품 상세 주소를 직접 쓴다(화면 그리기 시간 감소. 상세 주소 규칙을 바꾸면 이 줄도 함께 고쳐야 한다).
+- 수정 파일(이 파일만 수정 스킬이 고친다 — 경로만): catalog/views.py · catalog/models.py · templates/catalog/product_list.html
+- 건드리지 않을 파일: templates/catalog/product_detail.html · catalog/shop_views.py · catalog/templatetags/member.py · catalog/seeding.py · reservations/
 - 함께 영향받는 화면: 상품 상세의 리뷰 머리 별점(`rating_summary`를 함께 쓴다)
-- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표): 파일 2개를 바꾸면 상품 목록의 판매 중 상품 · 나열 순서 · 종류 · 재료 · 재고 · 별점 칸과 상품 상세의 별점이 영향을 받는다.
+- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표): 파일 3개를 바꾸면 상품 목록의 판매 중 상품 · 나열 순서 · 종류 · 재료 · 재고 · 별점 칸 · 상품명 링크와 상품 상세의 별점이 영향을 받는다.
 - 자세한 분석: `notes/analysis-1.md`
 
 ## 지킬 기능 (회귀 테스트: 고치기 전후 모두 통과)
